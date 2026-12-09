@@ -1,5 +1,7 @@
 # DSH Bridge for Raycast
 
+[![Build](https://github.com/hpeng526/raycast-dsh-bridge/actions/workflows/build.yml/badge.svg)](https://github.com/hpeng526/raycast-dsh-bridge/actions/workflows/build.yml)
+
 ![DSH Bridge icon](assets/icon.png)
 
 A [Raycast](https://www.raycast.com) extension that bridges the **DeepSeek Harness (DSH) desktop app** workspace into Raycast. Browse every conversation of your DSH workspace, read full histories, switch models, and send new messages — all without leaving the keyboard. Messages are executed by the DSH agent in the same workspace, so Raycast and the DSH desktop app share the exact same conversations.

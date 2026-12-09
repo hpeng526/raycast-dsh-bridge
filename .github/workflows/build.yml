@@ -1,0 +1,60 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Raycast extension bundle
+        run: npm run bundle
+
+      - name: Assemble importable folder zip
+        run: |
+          set -euo pipefail
+          RAYEXT="dsh-bridge.rayext"
+          test -f "$RAYEXT"
+          rm -rf dist-import
+          mkdir -p dist-import/dsh-bridge
+          unzip -q "$RAYEXT" -d dist-import/dsh-bridge
+          cp icon.png dist-import/dsh-bridge/icon.png
+          (cd dist-import && zip -qr ../dsh-bridge-extension.zip dsh-bridge)
+          ls -la "$RAYEXT" dsh-bridge-extension.zip
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-bridge-artifacts
+          path: |
+            dsh-bridge.rayext
+            dsh-bridge-extension.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dsh-bridge.rayext
+            dsh-bridge-extension.zip
+          generate_release_notes: true

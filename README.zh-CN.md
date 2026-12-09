@@ -1,5 +1,7 @@
 # DSH Bridge for Raycast
 
+[![Build](https://github.com/hpeng526/raycast-dsh-bridge/actions/workflows/build.yml/badge.svg)](https://github.com/hpeng526/raycast-dsh-bridge/actions/workflows/build.yml)
+
 ![DSH Bridge 图标](assets/icon.png)
 
 一个 [Raycast](https://www.raycast.com) 扩展，把 **DeepSeek Harness（DSH）桌面端**的工作区对话桥接进 Raycast。你可以在 Raycast 里浏览 DSH 工作区的全部会话、阅读完整历史、切换模型、发送新消息——全程不用离开键盘。消息由 DSH Agent 在同一个工作区中执行，因此 Raycast 与 DSH 桌面端看到的是完全相同的对话。
