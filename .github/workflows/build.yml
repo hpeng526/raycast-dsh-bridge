@@ -1,8 +1,8 @@
 name: Build
 
 on:
+  # Build + release only when a version tag is pushed.
   push:
-    branches: [main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
