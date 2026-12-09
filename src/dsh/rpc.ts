@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { buildAuthHeaders } from "./auth";
+import { invalidateBaseUrl, resolveBaseUrl } from "./discovery";
 
 export class DshRpcError extends Error {
   code?: string;
@@ -12,16 +13,11 @@ interface ServerEnvelope {
   result?: { ok: true; value?: unknown } | { ok: false; error?: { code?: string; message?: string; details?: unknown } };
 }
 
-/**
- * Call one canonical Typert endpoint over the Connection unary RPC carrier:
- * POST /api/<namespace>/<method> with a client-request envelope whose
- * payload is exactly { args: { ...namedParameters } }.
- */
-export async function callEndpoint<T>(
+async function rpcOnce<T>(
   baseUrl: string,
   endpoint: string,
-  args: Record<string, unknown> = {},
-  timeoutMs = 120_000,
+  args: Record<string, unknown>,
+  timeoutMs: number,
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -58,10 +54,40 @@ export async function callEndpoint<T>(
   } catch (error) {
     if (error instanceof DshRpcError) throw error;
     if (error instanceof Error && error.name === "AbortError") {
-      throw new DshRpcError("连接 DeepSeek Harness 超时，请确认桌面端正在运行且端口与偏好设置一致。");
+      const timeout = new DshRpcError("连接 DeepSeek Harness 超时，请确认桌面端正在运行。");
+      timeout.code = "DSH_TIMEOUT";
+      throw timeout;
     }
-    throw new DshRpcError("无法连接 DeepSeek Harness（" + baseUrl + "）：" + (error instanceof Error ? error.message : String(error)));
+    const connect = new DshRpcError(
+      "无法连接 DeepSeek Harness（" + baseUrl + "）：" + (error instanceof Error ? error.message : String(error)),
+    );
+    connect.code = "DSH_CONNECT";
+    throw connect;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * Call one canonical Typert endpoint. The DSH port is ephemeral across restarts,
+ * so the base URL is auto-discovered (and cached briefly). On a connection
+ * failure the cache is invalidated and discovery is retried once.
+ */
+export async function callEndpoint<T>(
+  preferredBaseUrl: string,
+  endpoint: string,
+  args: Record<string, unknown> = {},
+  timeoutMs = 120_000,
+): Promise<T> {
+  let baseUrl = await resolveBaseUrl(preferredBaseUrl);
+  try {
+    return await rpcOnce<T>(baseUrl, endpoint, args, timeoutMs);
+  } catch (error) {
+    if (error instanceof DshRpcError && (error.code === "DSH_CONNECT" || error.code === "DSH_TIMEOUT")) {
+      invalidateBaseUrl();
+      baseUrl = await resolveBaseUrl(preferredBaseUrl, true);
+      return rpcOnce<T>(baseUrl, endpoint, args, timeoutMs);
+    }
+    throw error;
   }
 }

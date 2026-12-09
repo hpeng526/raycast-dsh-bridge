@@ -31,10 +31,10 @@
     {
       "name": "baseUrl",
       "title": "DSH 本地服务地址",
-      "description": "DeepSeek Harness 桌面端 Web 服务地址（设置页/启动日志中的端口）",
+      "description": "留空则自动发现 DSH 端口（DSH 每次重启端口可能变化）；仅在自动发现失败时手动填写，例如 http://127.0.0.1:50019",
       "type": "textfield",
       "required": false,
-      "default": "http://127.0.0.1:50019"
+      "default": ""
     },
     {
       "name": "workspacePath",

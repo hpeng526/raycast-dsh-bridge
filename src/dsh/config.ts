@@ -48,7 +48,9 @@ export function readWorkspaceRegistry(home: string = os.homedir()): WorkspaceReg
 
 export function getDshConfig(): DshConfig {
   const prefs = getPreferenceValues<DshPreferences>();
-  const baseUrl = (prefs.baseUrl?.trim() || process.env.DSH_WEB_URL || "http://127.0.0.1:50019").replace(/\/+$/, "");
+  // Empty by default: the RPC layer auto-discovers the ephemeral DSH port.
+  // An explicit preference (or DSH_WEB_URL for testing) is used as a hint.
+  const baseUrl = (prefs.baseUrl?.trim() || process.env.DSH_WEB_URL || "").replace(/\/+$/, "");
   const registry = readWorkspaceRegistry();
   const defaultWorkspace = registry.defaultWorkspaceId
     ? registry.workspaces[registry.defaultWorkspaceId]

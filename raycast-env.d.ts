@@ -8,7 +8,7 @@
 /* eslint-disable @typescript-eslint/ban-types */
 
 type ExtensionPreferences = {
-  /** DSH 本地服务地址 - DeepSeek Harness 桌面端 Web 服务地址（设置页/启动日志中的端口） */
+  /** DSH 本地服务地址 - 留空则自动发现 DSH 端口（DSH 每次重启端口可能变化）；仅在自动发现失败时手动填写，例如 http://127.0.0.1:50019 */
   "baseUrl": string,
   /** 默认工作区路径 - 留空时自动读取 ~/.dsh/storages/workspace.json 的默认工作区 */
   "workspacePath": string,

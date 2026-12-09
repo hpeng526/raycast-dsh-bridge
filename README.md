@@ -65,7 +65,7 @@ The default workspace is resolved from ~/.dsh/storages/workspace.json (override 
 
 npm run dev runs ray develop: Raycast loads the extension from this folder, and saving a file hot-reloads it. The two commands appear in Raycast search as **DSH 对话历史** and **DSH 发起新对话**.
 
-Make sure the DSH desktop app is running before opening a command. If your DSH web port is not 50019, set **DSH 本地服务地址** in Raycast → Settings → Extensions → DSH Bridge → Preferences.
+Make sure the DSH desktop app is running before opening a command. The extension **auto-discovers the ephemeral DSH port** (the port changes on every DSH restart); only set **DSH 本地服务地址** in Raycast → Settings → Extensions → DSH Bridge → Preferences if auto-discovery fails.
 
 ## Build a package
 
@@ -93,7 +93,7 @@ Inside a session:
 
 | Key | Default | Description |
 | --- | --- | --- |
-| baseUrl | http://127.0.0.1:50019 | DSH local web server address |
+| baseUrl | empty (auto-detect) | DSH local web server address; leave empty to auto-discover the changing port |
 | workspacePath | empty | Override the default workspace path; empty reads ~/.dsh/storages/workspace.json |
 | showAllWorkspaces | false | Show sessions from all workspaces instead of only the default one |
 

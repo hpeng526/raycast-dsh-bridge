@@ -65,7 +65,7 @@ DSH 的 Web 服务用签名浏览器 Cookie 保护 /api。首次启动时，DSH 
 
 npm run dev 会执行 ray develop：Raycast 从本目录加载扩展，保存文件即热重载。两个命令会以 **DSH 对话历史** 和 **DSH 发起新对话** 出现在 Raycast 搜索中。
 
-打开命令前请确保 DSH 桌面端正在运行。如果你的 DSH Web 端口不是 50019，在 Raycast → Settings → Extensions → DSH Bridge → Preferences 中修改 **DSH 本地服务地址**。
+打开命令前请确保 DSH 桌面端正在运行。扩展会**自动发现 DSH 的临时端口**（每次重启 DSH 端口可能变化）；仅在自动发现失败时，才在 Raycast → Settings → Extensions → DSH Bridge → Preferences 中手动填写 **DSH 本地服务地址**。
 
 ## 构建安装包
 
@@ -93,7 +93,7 @@ npm run dev 会执行 ray develop：Raycast 从本目录加载扩展，保存文
 
 | 键 | 默认值 | 说明 |
 | --- | --- | --- |
-| baseUrl | http://127.0.0.1:50019 | DSH 本地服务地址 |
+| baseUrl | 空（自动发现） | DSH 本地服务地址；留空自动发现变化的端口 |
 | workspacePath | 空 | 覆盖默认工作区路径；留空则读取 ~/.dsh/storages/workspace.json |
 | showAllWorkspaces | false | 为 true 时显示所有工作区的会话 |
 
