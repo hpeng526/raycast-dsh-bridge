@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+*.rayext
+raycast-import/
+
+# local verification scripts and design assets (may contain machine-specific paths / screenshots)
+scripts/
+design/
+
+# caches
+.npm-cache/
+node-compile-cache/
+
+# macOS / editor
+.DS_Store
+*.log
+.vscode/
+.idea/

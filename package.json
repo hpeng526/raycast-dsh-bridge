@@ -1,0 +1,73 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dsh-bridge",
+  "title": "DSH Bridge",
+  "description": "Browse DeepSeek Harness workspace conversations in Raycast and continue chatting with the local DSH desktop app.",
+  "author": "hpeng526",
+  "categories": ["Productivity", "Developer Tools"],
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com:hpeng526/raycast-dsh-bridge.git"
+  },
+  "commands": [
+    {
+      "name": "sessions",
+      "title": "DSH 对话历史",
+      "subtitle": "DeepSeek Harness",
+      "description": "列出当前工作区的全部对话，查看历史并继续对话",
+      "mode": "view"
+    },
+    {
+      "name": "new-chat",
+      "title": "DSH 发起新对话",
+      "subtitle": "DeepSeek Harness",
+      "description": "在 DeepSeek Harness 默认工作区创建新会话并发送第一条消息",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "baseUrl",
+      "title": "DSH 本地服务地址",
+      "description": "DeepSeek Harness 桌面端 Web 服务地址（设置页/启动日志中的端口）",
+      "type": "textfield",
+      "required": false,
+      "default": "http://127.0.0.1:50019"
+    },
+    {
+      "name": "workspacePath",
+      "title": "默认工作区路径",
+      "description": "留空时自动读取 ~/.dsh/storages/workspace.json 的默认工作区",
+      "type": "textfield",
+      "required": false,
+      "default": ""
+    },
+    {
+      "name": "showAllWorkspaces",
+      "title": "显示所有工作区的会话",
+      "description": "关闭时只显示默认工作区的会话",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "label": "在列表中包含其他工作区的会话"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.0.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "bundle": "ray bundle",
+    "publish": "ray publish"
+  }
+}
