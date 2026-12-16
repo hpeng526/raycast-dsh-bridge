@@ -60,7 +60,7 @@ export function getDshConfig(): DshConfig {
     baseUrl,
     workspacePath,
     defaultWorkspaceId: registry.defaultWorkspaceId,
-    showAllWorkspaces: Boolean(prefs.showAllWorkspaces),
+    showAllWorkspaces: prefs.showAllWorkspaces ?? true,
     registry,
   };
 }

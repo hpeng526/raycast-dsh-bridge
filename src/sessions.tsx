@@ -60,12 +60,12 @@ export default function SessionsCommand() {
         <List.EmptyView
           icon={Icon.WifiDisabled}
           title="连不上 DeepSeek Harness"
-          description={error + "\n\n请确认 DeepSeek Harness 桌面端已启动，并在扩展偏好中检查本地服务地址（默认 " + config.baseUrl + "）。"}
+          description={error + "\n\n请确认 DeepSeek Harness 桌面端已启动，并在扩展偏好中检查本地服务地址。"}
           actions={
             <ActionPanel>
               <Action title="重试" icon={Icon.ArrowClockwise} onAction={() => void load()} />
               <Action title="启动 / 打开 DeepSeek Harness" icon={Icon.AppWindow} onAction={() => void open("dsh://open")} />
-              <Action.OpenInBrowser title="在浏览器打开 DSH 页面" url={config.baseUrl} />
+              {config.baseUrl && <Action.OpenInBrowser title="在浏览器打开 DSH 页面" url={config.baseUrl} />}
             </ActionPanel>
           }
         />

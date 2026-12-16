@@ -10,7 +10,7 @@ A [Raycast](https://www.raycast.com) extension that bridges the **DeepSeek Harne
 
 ## Features
 
-- **Conversation history** — list all sessions of the active DSH workspace with titles, relative times, running status, model and archived state; search by title or content.
+- **Conversation history** — list sessions across workspaces by default with titles, relative times, running status, model and archived state; search by title or content.
 - **Two reading modes**
   - *Turn list* (default): a Raycast master-detail list that opens on the **latest turn** (Raycast selects and scrolls to it automatically), with per-turn full Markdown.
   - *Continuous transcript*: the whole conversation as one Markdown view, defaulting to newest-first (Raycast's Detail view has no programmatic scroll-to-bottom), with a newest-first / chronological toggle.
@@ -22,7 +22,7 @@ A [Raycast](https://www.raycast.com) extension that bridges the **DeepSeek Harne
 
 ## How it works
 
-The DSH desktop app runs a local web/RPC server (default http://127.0.0.1:50019). The web client talks to a Typert-style JSON RPC over HTTP:
+The DSH desktop app runs a local web/RPC server on a port that can change at each launch. The web client talks to a Typert-style JSON RPC over HTTP:
 
     POST /api/<namespace>/<method>
     Content-Type: application/json
@@ -40,27 +40,27 @@ Relevant endpoints used by this extension:
 | session/create | Create a session in a workspace |
 | session/prompt | Admit a user prompt into a session |
 | session/cancel | Cancel the active turn |
-| models/catalog | Live provider/model catalog (renamed from session/modelCatalog in DSH 0.2.2) |
+| models/catalog | Live provider/model catalog, with session/modelCatalog as the legacy fallback |
 | session/selectModel | Select a model (and optional reasoning effort) |
 | workspace/archiveSession | Archive a session |
 
 ### Authentication
 
-The DSH web server protects /api with a signed browser cookie. On first launch DSH creates a durable HMAC-SHA256 signing secret in ~/.dsh/.credentials.yaml (record client-connection/browser-session). This extension reads that secret locally and mints a short-lived signed v1 cookie for the loopback authority — the same cookie the DSH web UI uses. Nothing is sent anywhere except 127.0.0.1, and no credential is ever written into the repository or transmitted off-machine.
+The DSH web server protects /api with a signed browser cookie. On first launch DSH creates a durable HMAC-SHA256 signing secret in ~/.dsh/.credentials.yaml (record client-connection/browser-session). This extension reads that secret locally and mints a signed v1 cookie for the loopback authority — the same cookie the DSH web UI uses. Nothing is sent anywhere except 127.0.0.1, and no credential is ever written into the repository or transmitted off-machine.
 
 The default workspace is resolved from ~/.dsh/storages/workspace.json (override the path in preferences if needed).
 
 ### Compatibility
 
-Verified against DSH 0.2.1 and 0.2.2 – 0.3.0-rc.2:
+The version boundaries below come from upstream source tags. The offline tests use simulated responses. This patch has not been tested against a running DSH instance.
 
-- **Discovery** — 0.2.2+ moved request admission to the webserver's `webserver/authorize` waterfall, which rejects unauthenticated traffic with a locale-independent plain-text body (`unauthorized` / `forbidden` / `authentication unavailable`) instead of the old `dsh web authentication required` page. The probe POSTs to `/api/session/list` and matches those texts, falling back to the `GET /` page signature (legacy gate text, or the 0.2.2+ pairing page title).
-- **Model catalog** — `session/modelCatalog` moved to the `models` Typert namespace as `models/catalog` in 0.2.2; the result shape is unchanged.
-- **Cookie auth** — the signed browser cookie (`dsh-auth-<authority hash>`, `v1` payload, HMAC-SHA256 secret in `~/.dsh/.credentials.yaml`) is unchanged through 0.3.0-rc.2.
+- DSH 0.2.3-alpha.1 introduced web authorization and the pairing page. Discovery checks the configured loopback HTTP port, DeepSeek listeners, then remaining local listeners. It verifies a matching session-list RPC reply, a legacy DSH authentication marker or a DSH page signature. Generic HTTP status codes and login messages are insufficient. Redirects are disabled.
+- DSH 0.2.3-alpha.4 moved the catalog to `models/catalog`. The bridge tries `session/modelCatalog` only for a missing route (HTTP 404) or an explicit method-not-found code. Authentication, provider and transport errors propagate.
+- Both probes have separate 1.2-second timeouts. A verified address is cached for 15 seconds. Connection failures trigger one rediscovery. If no host can be verified, check that DSH is running and the optional address is current.
 
 ## Requirements
 
-- macOS with the **DeepSeek Harness desktop app** installed and running (the local server must be reachable; the extension uses the default port).
+- macOS with the **DeepSeek Harness desktop app** installed and running (the local server must be reachable).
 - [Raycast](https://www.raycast.com) (built against @raycast/api 2.x).
 - Node.js **>= 22.22.2** and npm, only if you build/run from source.
 
@@ -74,6 +74,12 @@ Verified against DSH 0.2.1 and 0.2.2 – 0.3.0-rc.2:
 npm run dev runs ray develop: Raycast loads the extension from this folder, and saving a file hot-reloads it. The two commands appear in Raycast search as **DSH 对话历史** and **DSH 发起新对话**.
 
 Make sure the DSH desktop app is running before opening a command. The extension **auto-discovers the ephemeral DSH port** (the port changes on every DSH restart); only set **DSH 本地服务地址** in Raycast → Settings → Extensions → DSH Bridge → Preferences if auto-discovery fails.
+
+## Offline checks
+
+    npm test
+
+This compiles TypeScript and runs Node tests against a mock transport. Tests replace Raycast preferences, listener enumeration and authentication, and keep session and model changes in memory. No running DSH or model provider is required.
 
 ## Build a package
 
@@ -108,9 +114,9 @@ Inside a session:
 ## Privacy & security
 
 - All network traffic is loopback (127.0.0.1).
-- The extension only reads ~/.dsh/.credentials.yaml (signing secret) and ~/.dsh/storages/workspace.json (workspace registry) on the local machine.
+- The extension reads ~/.dsh/.credentials.yaml (signing secret) and ~/.dsh/storages/workspace.json (workspace registry) and local session title caches.
 - No telemetry, no analytics, no third-party network calls.
-- The repository contains no secrets, personal paths, or session data; local verification scripts and screenshots are excluded from version control.
+- The repository contains no secrets, personal paths, or session data; offline tests are tracked under `tests/`. Machine-specific scripts and screenshots stay local.
 
 ## Project structure
 
@@ -118,6 +124,7 @@ Inside a session:
       dsh/
         auth.ts      # local HMAC cookie signing for the DSH web transport
         config.ts    # preferences + workspace registry
+        discovery.ts # loopback discovery and verified endpoint cache
         rpc.ts       # Typert-over-Connection unary RPC client
         api.ts       # session/history/model domain API and turn grouping
         format.ts    # Markdown rendering (turns / continuous transcript)

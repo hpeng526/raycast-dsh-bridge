@@ -1,18 +1,9 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 
-const execFileP = promisify(execFile);
-
-// Signature returned by the DSH web server on an unauthenticated request.
-// Present through the authentication-token gate up to 0.3.x (kept for older hosts).
 const DSH_AUTH_SIGNATURE = "dsh web authentication required";
-// Titles of the 0.2.2+ pairing page served for unauthenticated GET /. The page
-// is locale-rendered, so both variants are accepted; the API-route probe below
-// is the locale-independent primary signal.
-const PAIRING_PAGE_TITLES = ["Connect to this Host", "\u8fde\u63a5\u5230\u6b64 Host"];
-// Plain-text bodies the 0.2.2+ WebServer authorize waterfall answers with on a
-// rejected request (401 unauthorized / 403 forbidden / 503 unavailable).
-const WATERFALL_REJECTIONS = new Set(["unauthorized", "forbidden", "authentication unavailable"]);
+const PAIRING_PAGE_TITLES = ["Connect to this Host", "连接到此 Host"];
 const PROBE_TIMEOUT_MS = 1200;
 const CACHE_TTL_MS = 15_000;
 
@@ -25,70 +16,72 @@ function isPort(value: number): boolean {
   return Number.isInteger(value) && value > 0 && value < 65536;
 }
 
-async function probeDshPort(port: number): Promise<boolean> {
+// Probes are anonymous. A generic HTTP response is never enough to select a host.
+async function probe(url: string, init: RequestInit, matches: (response: Response) => Promise<boolean>) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
-    // Primary probe (0.2.2+ / 0.3.x): the WebServer authorize waterfall answers
-    // an unauthenticated API request with a locale-independent plain-text
-    // rejection. An admitted (2xx) response also proves a DSH host answered the
-    // canonical route.
-    const api = await fetch("http://127.0.0.1:" + port + "/api/session/list", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        type: "client-request",
-        rpcId: "rc-probe-" + port,
-        method: "session/list",
-        payload: { args: { _request: {} } },
-      }),
-      signal: controller.signal,
-    });
-    if (api.ok) return true;
-    if (api.status === 401 || api.status === 403 || api.status === 503) {
-      const text = (await api.text().catch(() => "")).trim();
-      if (WATERFALL_REJECTIONS.has(text) || text.includes(DSH_AUTH_SIGNATURE)) return true;
-    }
-    // Page probe: older hosts (and the 0.2.2+ pairing page) answer GET / with
-    // a recognisable body.
-    const res = await fetch("http://127.0.0.1:" + port + "/", {
-      signal: controller.signal,
-      redirect: "manual",
-    });
-    if (res.status === 401) {
-      const body = await res.text().catch(() => "");
-      return (
-        body.includes(DSH_AUTH_SIGNATURE) ||
-        PAIRING_PAGE_TITLES.some((title) => body.includes(title))
-      );
-    }
-    if (res.ok) {
-      const body = await res.text().catch(() => "");
-      return body.includes("__DSH_BOOT__") || body.includes("DeepSeek");
-    }
-    return false;
+    const response = await fetch(url, { ...init, redirect: "manual", signal: controller.signal });
+    return await matches(response);
   } catch {
     return false;
   } finally {
     clearTimeout(timer);
+    controller.abort();
   }
+}
+
+async function probeDshPort(port: number): Promise<boolean> {
+  const base = "http://127.0.0.1:" + port;
+  const rpcId = "rc-probe-" + randomUUID();
+  const verified = await probe(base + "/api/session/list", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      type: "client-request",
+      rpcId,
+      method: "session/list",
+      payload: { args: { _request: {} } },
+    }),
+  }, async (res) => {
+    if (res.status === 401) return (await res.text()).includes(DSH_AUTH_SIGNATURE);
+    if (!res.ok) return false;
+    const reply = await res.json();
+    return reply?.type === "server-response" && reply.rpcId === rpcId &&
+      reply.result?.ok === true && Array.isArray(reply.result.value?.items);
+  });
+  if (verified) return true;
+
+  // From 0.2.3-alpha.1, API rejections are generic. Check the DSH login page
+  // independently, even if the API probe exhausted its time budget.
+  return probe(base + "/", {}, async (res) => {
+    if (res.status !== 401 && !res.ok) return false;
+    const body = await res.text();
+    if (res.status === 401 && body.includes(DSH_AUTH_SIGNATURE)) return true;
+    if (res.ok && body.includes("__DSH_BOOT__")) return true;
+    const login = body.includes("<dsh-device-pairing") ||
+      (body.includes('id="token-form"') && body.includes("dsh-device-pairing")) ||
+      (body.includes('id="auth-card"') && body.includes('class="wordmark">HARNESS<'));
+    return login && PAIRING_PAGE_TITLES.some((title) => body.includes("<title>" + title + "</title>"));
+  });
 }
 
 async function probePortsConcurrent(ports: number[]): Promise<number | undefined> {
   const concurrency = 8;
   let index = 0;
+  let found: number | undefined;
   const workers = Array.from({ length: Math.min(concurrency, ports.length) }, async () => {
-    while (index < ports.length) {
+    while (found === undefined && index < ports.length) {
       const port = ports[index++];
-      if (await probeDshPort(port)) return port;
+      if (await probeDshPort(port)) found ??= port;
     }
-    return undefined;
   });
-  const results = await Promise.all(workers);
-  return results.find((p): p is number => typeof p === "number");
+  await Promise.all(workers);
+  return found;
 }
 
 async function lsofLoopbackPorts(): Promise<LsofPorts> {
+  const execFileP = promisify(execFile);
   const commands = ["/usr/sbin/lsof", "lsof"];
   let stdout = "";
   for (const cmd of commands) {
@@ -119,43 +112,37 @@ async function lsofLoopbackPorts(): Promise<LsofPorts> {
 function portFromUrl(url: string): number | undefined {
   try {
     const parsed = new URL(url);
-    if (parsed.port) return Number(parsed.port);
-    return parsed.protocol === "https:" ? 443 : 80;
+    if (parsed.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(parsed.hostname) ||
+        parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) {
+      return undefined;
+    }
+    return Number(parsed.port || 80);
   } catch {
     return undefined;
   }
 }
 
-/**
- * Discover the live DSH web server port. DSH picks an ephemeral loopback port
- * on every launch (e.g. 50019, 64749), so a fixed configured port is only a
- * hint. We verify candidates with the DSH 401 signature before using them.
- */
+/** Try the configured loopback port before enumerating local listeners. */
 export async function discoverBaseUrl(preferred?: string): Promise<string | undefined> {
   const preferredPort = preferred ? portFromUrl(preferred) : undefined;
+  if (preferredPort && await probeDshPort(preferredPort)) return "http://127.0.0.1:" + preferredPort;
   const { deepseek, loopback } = await lsofLoopbackPorts();
-
-  // Fast path: configured port and ports owned by the DeepSeek process.
-  const fastCandidates = [preferredPort, ...deepseek].filter((p): p is number => typeof p === "number" && isPort(p));
-  for (const port of [...new Set(fastCandidates)]) {
-    if (await probeDshPort(port)) return "http://127.0.0.1:" + port;
-  }
-
-  // Slow path: probe every loopback listening port reported by lsof.
-  const rest = loopback.filter((p) => !fastCandidates.includes(p));
-  const found = await probePortsConcurrent(rest);
-  if (found) return "http://127.0.0.1:" + found;
-  return undefined;
+  const primary = deepseek.filter((p) => p !== preferredPort);
+  const rest = loopback.filter((p) => p !== preferredPort && !deepseek.includes(p));
+  const found = await probePortsConcurrent(primary) ?? await probePortsConcurrent(rest);
+  return found ? "http://127.0.0.1:" + found : undefined;
 }
 
-let cache: { url: string; at: number } | null = null;
+let cache: { url: string; preferred: string; at: number } | null = null;
 
-/** Resolve the base URL, caching the verified endpoint for a short window. */
-export async function resolveBaseUrl(preferred?: string, force = false): Promise<string> {
-  if (!force && cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.url;
-  const discovered = await discoverBaseUrl(preferred);
-  const url = discovered ?? preferred?.trim() ?? "http://127.0.0.1:50019";
-  cache = { url, at: Date.now() };
+/** Cache only verified endpoints, and respect changes to Raycast preferences. */
+export async function resolveBaseUrl(preferred = "", force = false): Promise<string> {
+  if (!force && cache?.preferred === preferred && Date.now() - cache.at < CACHE_TTL_MS) return cache.url;
+  const url = await discoverBaseUrl(preferred);
+  if (!url) {
+    throw new Error("未找到可验证的 DeepSeek Harness 本地服务。请启动桌面端或检查本地 HTTP 地址。");
+  }
+  cache = { url, preferred, at: Date.now() };
   return url;
 }
 

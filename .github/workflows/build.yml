@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Typecheck and run offline tests
+        run: npm test
+
       - name: Build Raycast extension bundle
         run: npm run bundle
 

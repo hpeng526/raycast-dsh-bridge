@@ -31,7 +31,7 @@
     {
       "name": "baseUrl",
       "title": "DSH 本地服务地址",
-      "description": "留空则自动发现 DSH 端口（DSH 每次重启端口可能变化）；仅在自动发现失败时手动填写，例如 http://127.0.0.1:50019",
+      "description": "留空则自动发现 DSH 端口（DSH 每次重启端口可能变化）；可手动填写本地 HTTP 地址，验证通过后优先使用",
       "type": "textfield",
       "required": false,
       "default": ""
@@ -63,6 +63,7 @@
     "typescript": "^5.0.0"
   },
   "scripts": {
+    "test": "tsc --rootDir src --outDir .test-build && node --test tests/*.test.cjs",
     "build": "ray build",
     "dev": "ray develop",
     "lint": "ray lint",

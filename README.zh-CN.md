@@ -10,7 +10,7 @@
 
 ## 功能
 
-- **对话历史**：列出当前 DSH 工作区的所有会话，包含标题、相对时间、运行状态、模型与归档状态；支持按标题或内容搜索。
+- **对话历史**：默认列出所有工作区的会话，包含标题、相对时间、运行状态、模型与归档状态；支持按标题或内容搜索。
 - **两种阅读模式**
   - *轮次列表*（默认）：Raycast 原生主从列表，打开时自动选中并滚动到**最新一轮**，右侧 Detail 展示该轮完整 Markdown。
   - *连续对话视图*：整段对话的 Markdown 视图，默认最新优先（Raycast 的 Detail 不支持程序化滚动到底），可一键切换最新优先 / 时间正序。
@@ -22,7 +22,7 @@
 
 ## 工作原理
 
-DSH 桌面端会在本地启动一个 Web/RPC 服务（默认 http://127.0.0.1:50019）。Web 客户端通过 HTTP 调用 Typert 风格的 JSON RPC：
+DSH 桌面端会在本地启动一个 Web/RPC 服务，端口可能随重启变化。Web 客户端通过 HTTP 调用 Typert 风格的 JSON RPC：
 
     POST /api/<namespace>/<method>
     Content-Type: application/json
@@ -40,19 +40,27 @@ DSH 桌面端会在本地启动一个 Web/RPC 服务（默认 http://127.0.0.1:5
 | session/create | 在工作区中创建会话 |
 | session/prompt | 向会话投递用户消息 |
 | session/cancel | 停止当前回合 |
-| session/modelCatalog | 实时模型目录 |
+| models/catalog | 实时模型目录，旧版回退至 session/modelCatalog |
 | session/selectModel | 选择模型（及可选推理强度） |
 | workspace/archiveSession | 归档会话 |
 
 ### 鉴权
 
-DSH 的 Web 服务用签名浏览器 Cookie 保护 /api。首次启动时，DSH 会在 ~/.dsh/.credentials.yaml 中生成持久的 HMAC-SHA256 签名密钥（记录 client-connection/browser-session）。本扩展在本机读取该密钥，为回环地址签发短期有效的 v1 签名 Cookie——与 DSH Web 界面使用的是同一套机制。除 127.0.0.1 外不向任何地址发送数据，仓库中也不包含任何凭证。
+DSH 的 Web 服务用签名浏览器 Cookie 保护 /api。首次启动时，DSH 会在 ~/.dsh/.credentials.yaml 中生成持久的 HMAC-SHA256 签名密钥（记录 client-connection/browser-session）。本扩展在本机读取该密钥，为回环地址签发 v1 签名 Cookie——与 DSH Web 界面使用的是同一套机制。除 127.0.0.1 外不向任何地址发送数据，仓库中也不包含任何凭证。
 
 默认工作区从 ~/.dsh/storages/workspace.json 解析；如有需要可在偏好设置中覆盖路径。
 
+### 版本兼容性
+
+以下版本分界来自上游源码标签。离线测试使用模拟响应，本次补丁尚未在真实 DSH 实例上运行验证。
+
+- DSH 0.2.3-alpha.1 引入 Web 授权机制与配对页。扩展依次检查手动配置的本地 HTTP 端口、DeepSeek 进程端口、其余本地监听端口。验证依据为匹配请求的会话列表 RPC 响应、旧版 DSH 专属认证标记或 DSH 页面特征。通用状态码和登录提示不足以确认服务身份。请求不跟随重定向。
+- DSH 0.2.3-alpha.4 将模型目录迁移至 `models/catalog`。仅在路由不存在（HTTP 404）或收到明确的方法不存在错误码时回退至 `session/modelCatalog`。鉴权、业务和网络错误不会触发旧接口回退。
+- API 和页面探测各有 1.2 秒超时。通过验证的地址缓存 15 秒，连接失败后重新发现一次。未找到可验证的服务时，请检查桌面端是否运行和手动填写的地址是否有效。
+
 ## 环境要求
 
-- macOS，且已安装并运行 **DeepSeek Harness 桌面端**（本地服务可访问；扩展使用默认端口）。
+- macOS，且已安装并运行 **DeepSeek Harness 桌面端**（本地服务可访问）。
 - [Raycast](https://www.raycast.com)（基于 @raycast/api 2.x 构建）。
 - 仅在从源码构建/运行时需要 Node.js **≥ 22.22.2** 与 npm。
 
@@ -66,6 +74,12 @@ DSH 的 Web 服务用签名浏览器 Cookie 保护 /api。首次启动时，DSH 
 npm run dev 会执行 ray develop：Raycast 从本目录加载扩展，保存文件即热重载。两个命令会以 **DSH 对话历史** 和 **DSH 发起新对话** 出现在 Raycast 搜索中。
 
 打开命令前请确保 DSH 桌面端正在运行。扩展会**自动发现 DSH 的临时端口**（每次重启 DSH 端口可能变化）；仅在自动发现失败时，才在 Raycast → Settings → Extensions → DSH Bridge → Preferences 中手动填写 **DSH 本地服务地址**。
+
+## 离线检查
+
+    npm test
+
+编译 TypeScript 并运行 Node 测试。偏好设置、监听端口、认证和网络请求由测试替身提供，会话与模型变更仅保存在内存中。无需运行桌面端或连接模型服务。
 
 ## 构建安装包
 
@@ -95,14 +109,14 @@ npm run dev 会执行 ray develop：Raycast 从本目录加载扩展，保存文
 | --- | --- | --- |
 | baseUrl | 空（自动发现） | DSH 本地服务地址；留空自动发现变化的端口 |
 | workspacePath | 空 | 覆盖默认工作区路径；留空则读取 ~/.dsh/storages/workspace.json |
-| showAllWorkspaces | false | 为 true 时显示所有工作区的会话 |
+| showAllWorkspaces | true | 其他工作区的会话单独分组，关闭后仅显示默认工作区 |
 
 ## 隐私与安全
 
 - 所有网络流量均为回环地址（127.0.0.1）。
-- 扩展仅在本机读取 ~/.dsh/.credentials.yaml（签名密钥）与 ~/.dsh/storages/workspace.json（工作区注册表）。
+- 扩展仅在本机读取 ~/.dsh/.credentials.yaml（签名密钥）与 ~/.dsh/storages/workspace.json（工作区注册表）以及会话标题缓存。
 - 无遥测、无分析、无第三方网络请求。
-- 仓库不含任何密钥、个人路径或会话数据；本地自检脚本与截图均已排除在版本控制之外。
+- 仓库不含任何密钥、个人路径或会话数据；离线测试位于 `tests/`，本机专用脚本与截图不提交。
 
 ## 目录结构
 
@@ -110,6 +124,7 @@ npm run dev 会执行 ray develop：Raycast 从本目录加载扩展，保存文
       dsh/
         auth.ts      # DSH Web 传输的本地 HMAC Cookie 签名
         config.ts    # 偏好设置与工作区注册表
+        discovery.ts # 本地服务发现与已验证地址缓存
         rpc.ts       # Typert-over-Connection 一元 RPC 客户端
         api.ts       # 会话/历史/模型领域 API 与轮次分组
         format.ts    # Markdown 渲染（轮次 / 连续对话）

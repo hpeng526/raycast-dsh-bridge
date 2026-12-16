@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { getDshConfig } from "./config";
-import { callEndpoint } from "./rpc";
+import { callEndpoint, DshRpcError } from "./rpc";
 
 export interface DshSessionSummary {
   sessionId: string;
@@ -297,9 +297,17 @@ export interface ModelCatalog {
 /** Fetch the host's currently routable provider/model catalog. */
 export async function getModelCatalog(): Promise<ModelCatalog> {
   const config = getDshConfig();
-  // Renamed from session/modelCatalog to models/catalog in DSH 0.2.2: the model
-  // controller moved to its own `models` Typert namespace. Same result shape.
-  return callEndpoint<ModelCatalog>(config.baseUrl, "models/catalog", {});
+  // DSH moved this endpoint in 0.2.3-alpha.4. Only route errors justify a second request.
+  try {
+    return await callEndpoint<ModelCatalog>(config.baseUrl, "models/catalog");
+  } catch (error) {
+    if (!(error instanceof DshRpcError)) throw error;
+    const { status, code } = error;
+    const missingMethod = code === "method-not-found" || code === "METHOD_NOT_FOUND" || code === -32601;
+    const missingRoute = status === 404 && code == null;
+    if (!missingRoute && !(missingMethod && (status === 200 || status === 404))) throw error;
+    return callEndpoint<ModelCatalog>(config.baseUrl, "session/modelCatalog");
+  }
 }
 
 /** Select a model (and optional reasoning effort) for one session. */

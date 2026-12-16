@@ -3,6 +3,7 @@ node_modules/
 
 # build output
 dist/
+.test-build/
 *.rayext
 raycast-import/
 
