@@ -103,7 +103,7 @@ Inside a session:
 | --- | --- | --- |
 | baseUrl | empty (auto-detect) | DSH local web server address; leave empty to auto-discover the changing port |
 | workspacePath | empty | Override the default workspace path; empty reads ~/.dsh/storages/workspace.json |
-| showAllWorkspaces | false | Show sessions from all workspaces instead of only the default one |
+| showAllWorkspaces | true | Show sessions from all workspaces; non-default-workspace conversations appear under a separate section (turn off for a default-workspace-only list) |
 
 ## Privacy & security
 

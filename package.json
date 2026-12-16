@@ -47,10 +47,10 @@
     {
       "name": "showAllWorkspaces",
       "title": "显示所有工作区的会话",
-      "description": "关闭时只显示默认工作区的会话",
+      "description": "关闭时只显示默认工作区的会话；开启时其他工作区的会话列在「其他工作区」分区",
       "type": "checkbox",
       "required": false,
-      "default": false,
+      "default": true,
       "label": "在列表中包含其他工作区的会话"
     }
   ],
