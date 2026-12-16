@@ -297,7 +297,9 @@ export interface ModelCatalog {
 /** Fetch the host's currently routable provider/model catalog. */
 export async function getModelCatalog(): Promise<ModelCatalog> {
   const config = getDshConfig();
-  return callEndpoint<ModelCatalog>(config.baseUrl, "session/modelCatalog", {});
+  // Renamed from session/modelCatalog to models/catalog in DSH 0.2.2: the model
+  // controller moved to its own `models` Typert namespace. Same result shape.
+  return callEndpoint<ModelCatalog>(config.baseUrl, "models/catalog", {});
 }
 
 /** Select a model (and optional reasoning effort) for one session. */

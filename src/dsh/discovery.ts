@@ -4,7 +4,15 @@ import { promisify } from "node:util";
 const execFileP = promisify(execFile);
 
 // Signature returned by the DSH web server on an unauthenticated request.
+// Present through the authentication-token gate up to 0.3.x (kept for older hosts).
 const DSH_AUTH_SIGNATURE = "dsh web authentication required";
+// Titles of the 0.2.2+ pairing page served for unauthenticated GET /. The page
+// is locale-rendered, so both variants are accepted; the API-route probe below
+// is the locale-independent primary signal.
+const PAIRING_PAGE_TITLES = ["Connect to this Host", "\u8fde\u63a5\u5230\u6b64 Host"];
+// Plain-text bodies the 0.2.2+ WebServer authorize waterfall answers with on a
+// rejected request (401 unauthorized / 403 forbidden / 503 unavailable).
+const WATERFALL_REJECTIONS = new Set(["unauthorized", "forbidden", "authentication unavailable"]);
 const PROBE_TIMEOUT_MS = 1200;
 const CACHE_TTL_MS = 15_000;
 
@@ -21,13 +29,38 @@ async function probeDshPort(port: number): Promise<boolean> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
+    // Primary probe (0.2.2+ / 0.3.x): the WebServer authorize waterfall answers
+    // an unauthenticated API request with a locale-independent plain-text
+    // rejection. An admitted (2xx) response also proves a DSH host answered the
+    // canonical route.
+    const api = await fetch("http://127.0.0.1:" + port + "/api/session/list", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        type: "client-request",
+        rpcId: "rc-probe-" + port,
+        method: "session/list",
+        payload: { args: { _request: {} } },
+      }),
+      signal: controller.signal,
+    });
+    if (api.ok) return true;
+    if (api.status === 401 || api.status === 403 || api.status === 503) {
+      const text = (await api.text().catch(() => "")).trim();
+      if (WATERFALL_REJECTIONS.has(text) || text.includes(DSH_AUTH_SIGNATURE)) return true;
+    }
+    // Page probe: older hosts (and the 0.2.2+ pairing page) answer GET / with
+    // a recognisable body.
     const res = await fetch("http://127.0.0.1:" + port + "/", {
       signal: controller.signal,
       redirect: "manual",
     });
     if (res.status === 401) {
       const body = await res.text().catch(() => "");
-      return body.includes(DSH_AUTH_SIGNATURE);
+      return (
+        body.includes(DSH_AUTH_SIGNATURE) ||
+        PAIRING_PAGE_TITLES.some((title) => body.includes(title))
+      );
     }
     if (res.ok) {
       const body = await res.text().catch(() => "");

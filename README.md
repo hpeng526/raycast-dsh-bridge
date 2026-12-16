@@ -40,7 +40,7 @@ Relevant endpoints used by this extension:
 | session/create | Create a session in a workspace |
 | session/prompt | Admit a user prompt into a session |
 | session/cancel | Cancel the active turn |
-| session/modelCatalog | Live provider/model catalog |
+| models/catalog | Live provider/model catalog (renamed from session/modelCatalog in DSH 0.2.2) |
 | session/selectModel | Select a model (and optional reasoning effort) |
 | workspace/archiveSession | Archive a session |
 
@@ -49,6 +49,14 @@ Relevant endpoints used by this extension:
 The DSH web server protects /api with a signed browser cookie. On first launch DSH creates a durable HMAC-SHA256 signing secret in ~/.dsh/.credentials.yaml (record client-connection/browser-session). This extension reads that secret locally and mints a short-lived signed v1 cookie for the loopback authority — the same cookie the DSH web UI uses. Nothing is sent anywhere except 127.0.0.1, and no credential is ever written into the repository or transmitted off-machine.
 
 The default workspace is resolved from ~/.dsh/storages/workspace.json (override the path in preferences if needed).
+
+### Compatibility
+
+Verified against DSH 0.2.1 and 0.2.2 – 0.3.0-rc.2:
+
+- **Discovery** — 0.2.2+ moved request admission to the webserver's `webserver/authorize` waterfall, which rejects unauthenticated traffic with a locale-independent plain-text body (`unauthorized` / `forbidden` / `authentication unavailable`) instead of the old `dsh web authentication required` page. The probe POSTs to `/api/session/list` and matches those texts, falling back to the `GET /` page signature (legacy gate text, or the 0.2.2+ pairing page title).
+- **Model catalog** — `session/modelCatalog` moved to the `models` Typert namespace as `models/catalog` in 0.2.2; the result shape is unchanged.
+- **Cookie auth** — the signed browser cookie (`dsh-auth-<authority hash>`, `v1` payload, HMAC-SHA256 secret in `~/.dsh/.credentials.yaml`) is unchanged through 0.3.0-rc.2.
 
 ## Requirements
 

@@ -14,6 +14,10 @@ design/
 .npm-cache/
 node-compile-cache/
 
+# local tooling (asar inspector scratch, DSH source reference clone)
+.ptc/
+.ref/
+
 # macOS / editor
 .DS_Store
 *.log
