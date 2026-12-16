@@ -12,7 +12,7 @@ type ExtensionPreferences = {
   "baseUrl": string,
   /** 默认工作区路径 - 留空时自动读取 ~/.dsh/storages/workspace.json 的默认工作区 */
   "workspacePath": string,
-  /** 显示所有工作区的会话 - 关闭时只显示默认工作区的会话 */
+  /** 显示所有工作区的会话 - 关闭时只显示默认工作区的会话；开启时其他工作区的会话列在「其他工作区」分区 */
   "showAllWorkspaces": boolean
 }
 
